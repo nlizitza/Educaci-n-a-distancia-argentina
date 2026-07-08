@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Educación a distancia en el sistema universitario argentino · Serie 2014–2024</title>
+<meta name="description" content="Panel de consulta interactivo: matrícula, ingreso, graduación y oferta académica de la modalidad a distancia en universidades argentinas. Elaborado por Nahuel Lizitza." />
+<meta property="og:title" content="Educación a distancia en el sistema universitario argentino · 2014–2024" />
+<meta property="og:description" content="Panel interactivo de consulta sobre datos oficiales de la Síntesis de Información Universitaria." />
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/prop-types@15/prop-types.min.js"></script>
+<script crossorigin src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>html,body{margin:0;padding:0;}</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-presets="react">
+const { useState, useMemo } = React;
+const { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip,
+        CartesianGrid, ReferenceArea, BarChart, Bar, LabelList, Legend } = Recharts;
+
+/* ============================================================
+   DATOS — Síntesis de Información Universitaria (Argentina)
+   Cuadros 1.1.38 a 1.1.45 · Subsecretaría de Políticas Universitarias
+   ============================================================ */
+
+const YEARS_GRADO = [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024];
+const YEARS_POSGRADO = [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024];
+
+const DATA = {
+  grado: {
+    years: YEARS_GRADO,
+    estudiantes: {
+      total: { dist: [128977,133994,145269,160574,165023,172078,185871,219005,237003,259799,250511], pres: [1742468,1768941,1794150,1844578,1906247,2015214,2132384,2330784,2303851,2307452,2357720] },
+      estatal: { dist: [48143,47609,49734,60560,58491,62617,69224,81197,80087,81139,93138], pres: [1419929,1443843,1470063,1523832,1581914,1688990,1803367,1983918,1950546,1930359,1973013] },
+      privado: { dist: [80834,86385,95535,100014,106532,109461,116647,137808,156916,178660,157373], pres: [322539,325098,324087,320746,324333,326224,329017,346866,353305,377093,384707] },
+    },
+    nuevos: {
+      total: { dist: [49499,48552,53169,64219,66447,65875,71054,92147,104214,110594,100292], pres: [396264,410013,436532,452086,481214,530571,570875,618552,615455,602873,605162] },
+      estatal: { dist: [16956,15966,17309,22361,24362,24165,26105,33826,32184,32705,42666], pres: [314252,327205,355158,373942,400597,447662,487046,522802,510857,488114,494423] },
+      privado: { dist: [32543,32586,35860,41858,42085,41710,44949,58321,72030,77889,57626], pres: [82012,82808,81374,78144,80617,82909,83829,95750,104598,114759,110739] },
+    },
+    reinscriptos: {
+      total: { dist: [79478,85442,92100,96355,98576,106203,114817,126858,132789,149205,150219], pres: [1346204,1358928,1357618,1392492,1425033,1484643,1561509,1712232,1688396,1704579,1752558] },
+      estatal: { dist: [31187,31643,32425,38199,34129,38452,43119,47371,47903,48434,50472], pres: [1105677,1116638,1114905,1149890,1181317,1241328,1316321,1461116,1439689,1442245,1478590] },
+      privado: { dist: [48291,53799,59675,58156,64447,67751,71698,79487,84886,100771,99747], pres: [240527,242290,242713,242602,243716,243315,245188,251116,248707,262334,273968] },
+    },
+    egresados: {
+      total: { dist: [9267,9678,9205,10322,10975,13294,16658,17243,19217,21927,21360], pres: [111364,115282,115469,115006,121769,122614,106021,125583,126511,117255,123875] },
+      estatal: { dist: [3399,3166,2471,2639,2602,2374,2654,3364,4500,5280,6625], pres: [78153,79876,80260,83535,84356,85706,71178,90553,94228,83008,89558] },
+      privado: { dist: [5868,6512,6734,7683,8373,10920,14004,13879,14717,16647,14735], pres: [33211,35406,35209,31471,37413,36908,34843,35030,32283,34247,34317] },
+    },
+  },
+  posgrado: {
+    years: YEARS_POSGRADO,
+    estudiantes: {
+      total: { dist: [9332,10331,11290,13098,14225,16560,19389,20467,24338], pres: [151340,149014,145186,143197,144465,164405,160288,159050,162356] },
+      estatal: { dist: [3532,5034,5230,5324,7003,8485,10317,11303,13001], pres: [119018,117795,111772,108516,107970,126762,122174,123202,127171] },
+      privado: { dist: [5800,5297,6060,7774,7222,8075,9072,9164,7325], pres: [32322,31219,33414,34681,36495,37643,38114,35848,34117] },
+    },
+    nuevos: {
+      total: { dist: [3250,4562,5834,6083,6747,7013,8534,9049,10960], pres: [35805,37133,36254,37872,33128,40403,35216,37535,37970] },
+      estatal: { dist: [996,1747,2415,1911,2764,3116,3501,4318,5236], pres: [25976,26125,24948,26367,21836,28042,23793,27245,28012] },
+      privado: { dist: [2254,2815,3419,4172,3983,3897,5033,4731,3586], pres: [9829,11008,11306,11505,11292,12361,11423,10290,9729] },
+    },
+    egresados: {
+      total: { dist: [1515,1791,1684,1812,2102,2583,2163,2644,2730], pres: [15054,13791,16026,14699,12744,13959,14620,18291,18393] },
+      estatal: { dist: [133,138,147,52,166,213,307,653,574], pres: [10325,9914,10134,9457,8109,9399,9684,13285,12989] },
+      privado: { dist: [1382,1653,1537,1760,1936,2370,1856,1991,769], pres: [4729,3877,5892,5242,4635,4560,4936,5006,5311] },
+    },
+  },
+};
+
+// Cuadro 1.1.42 — Ofertas académicas 2024
+const OFERTAS = [
+  { grupo: "Grado · Estatal", dist: 272, pres: 4507 },
+  { grupo: "Grado · Privado", dist: 417, pres: 1967 },
+  { grupo: "Posgrado · Estatal", dist: 153, pres: 2632 },
+  { grupo: "Posgrado · Privado", dist: 166, pres: 756 },
+];
+
+// Cuadro 2.1.26 — Universidades nacionales, pregrado y grado, 2024
+// [nombre, estudiantes total, est. a distancia, nuevos insc. total, NI a distancia, egresados total, egr. a distancia]
+const UNIS = [
+  ["Alto Uruguay",1349,0,358,0,21,0],["Artes",22932,0,7956,0,82,0],
+  ["Arturo Jauretche",35231,0,12910,0,1049,0],["Avellaneda",19766,3385,6893,1727,634,101],
+  ["Buenos Aires",304567,315,63913,1,22440,22],["Catamarca",16452,280,4121,278,653,0],
+  ["Centro de la PBA",19269,185,4569,18,1116,50],["Chaco Austral",17458,6197,5195,1922,388,131],
+  ["Chilecito",3680,0,1288,0,84,0],["Comahue",33565,0,9321,0,1137,0],
+  ["Comechingones",1816,0,969,0,22,0],["Cuyo",34098,0,6599,0,2307,0],
+  ["Córdoba",159928,414,33994,114,6744,7],["Defensa",8492,3836,2882,1344,626,208],
+  ["Entre Ríos",25664,6077,9258,3622,1526,612],["Formosa",9064,0,2712,0,337,0],
+  ["Gral. Sarmiento",23325,0,8665,0,317,0],["Guillermo Brown",4830,0,2156,0,140,0],
+  ["Hurlingham",40219,0,13063,0,1130,0],["José C. Paz",29941,179,7793,119,1151,13],
+  ["Jujuy",32101,0,8584,0,449,0],["La Matanza",47380,60,8580,60,3375,0],
+  ["La Pampa",14519,1532,4716,871,492,4],["La Plata",123134,367,33079,178,6738,53],
+  ["La Rioja",28048,2527,8545,1178,951,13],["Lanús",16583,617,3525,329,1060,43],
+  ["Litoral",57094,9343,14655,4287,2387,414],["Lomas de Zamora",35247,0,6902,0,2593,0],
+  ["Luján",23425,1452,8386,1285,900,13],["Madres de Plaza de Mayo",1791,0,915,0,0,0],
+  ["Mar del Plata",46845,4445,14379,2434,1513,53],["Misiones",28048,409,7019,352,1187,4],
+  ["Moreno",13476,0,3809,0,393,0],["Nordeste",64187,3770,18886,2146,4327,1047],
+  ["Noroeste de la PBA",8767,329,2443,323,440,0],["Oeste",16112,0,5156,0,80,0],
+  ["Patagonia Austral",11910,164,3970,0,297,68],["Patagonia S. J. Bosco",27456,1230,6312,357,653,18],
+  ["Pedagógica",3724,1966,1806,840,223,191],["Quilmes",32975,11201,12512,5741,813,310],
+  ["Rafaela",3263,728,1486,456,251,61],["Rosario",104357,650,20349,443,4179,9],
+  ["Río Cuarto",16868,1308,3852,393,774,11],["Río Negro",13495,1099,3856,441,476,132],
+  ["Salta",38191,0,7162,0,784,0],["San Antonio de Areco",2522,0,1114,0,138,0],
+  ["San Juan",28315,0,7730,0,839,0],["San Luis",19602,434,5035,293,656,7],
+  ["San Martín",25340,3701,8823,2019,1730,542],["Santiago del Estero",21102,5574,6028,2334,1007,668],
+  ["Scalabrini Ortiz",3554,0,1513,0,307,0],["Sur",27426,197,8244,197,1051,0],
+  ["Tecnológica Nacional",115196,5579,31787,2663,5586,263],["Tierra del Fuego",4699,0,1754,0,82,0],
+  ["Tres de Febrero",18411,9865,4088,2328,1843,1303],["Tucumán",79953,0,17023,0,2189,0],
+  ["Villa María",9469,647,2751,249,528,52],["Villa Mercedes",3902,0,1530,0,125,0],
+];
+const UNI_IND = {
+  estudiantes: { tot: 1, dist: 2, label: "Estudiantes" },
+  nuevos: { tot: 3, dist: 4, label: "Nuevos inscriptos" },
+  egresados: { tot: 5, dist: 6, label: "Egresados" },
+};
+
+const IND_LABELS = {
+  estudiantes: "Estudiantes",
+  nuevos: "Nuevos inscriptos",
+  reinscriptos: "Reinscriptos",
+  egresados: "Egresados",
+};
+const SECTOR_LABELS = { total: "Todo el sistema", estatal: "Sector estatal", privado: "Sector privado" };
+
+/* ============================================================ */
+
+const C = {
+  bg: "#F2F5F1",
+  paper: "#FFFFFF",
+  ink: "#182B2B",
+  inkSoft: "#4C6362",
+  line: "#DCE4DD",
+  dist: "#B92667",
+  distSoft: "#F6DEE9",
+  pres: "#2E6E68",
+  presSoft: "#DDEBE8",
+  covid: "rgba(224, 168, 62, 0.14)",
+  covidText: "#8A6A1F",
+};
+
+const fmt = (n) => n.toLocaleString("es-AR");
+const fmtPct = (n, d = 1) => `${n.toLocaleString("es-AR", { minimumFractionDigits: d, maximumFractionDigits: d })}%`;
+const cagr = (serie) => {
+  const n = serie.length - 1;
+  return (Math.pow(serie[n] / serie[0], 1 / n) - 1) * 100;
+};
+
+function Seg({ options, value, onChange, ariaLabel }) {
+  return (
+    <div role="group" aria-label={ariaLabel} style={{
+      display: "inline-flex", flexWrap: "wrap", gap: 2, background: C.line,
+      padding: 3, borderRadius: 10,
+    }}>
+      {options.map((o) => (
+        <button key={o.value} onClick={() => onChange(o.value)} style={{
+          border: "none", cursor: "pointer", borderRadius: 8,
+          padding: "7px 13px", fontSize: 13, fontWeight: 600,
+          fontFamily: "inherit", letterSpacing: "0.01em",
+          background: value === o.value ? C.ink : "transparent",
+          color: value === o.value ? "#fff" : C.inkSoft,
+          transition: "background .15s, color .15s",
+        }}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Kpi({ label, value, sub, accent }) {
+  return (
+    <div style={{
+      background: C.paper, borderRadius: 14, padding: "18px 20px",
+      border: `1px solid ${C.line}`, flex: "1 1 180px", minWidth: 160,
+    }}>
+      <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: C.inkSoft }}>{label}</div>
+      <div style={{
+        fontSize: 30, fontWeight: 700, marginTop: 6, color: accent || C.ink,
+        fontVariantNumeric: "tabular-nums", lineHeight: 1.1,
+        fontFamily: "'Space Grotesk', 'Segoe UI', sans-serif",
+      }}>{value}</div>
+      {sub && <div style={{ fontSize: 12.5, color: C.inkSoft, marginTop: 5, lineHeight: 1.4 }}>{sub}</div>}
+    </div>
+  );
+}
+
+/* Firma visual: la señal de participación año a año */
+function ShareStrip({ years, shares }) {
+  const max = Math.max(...shares) * 1.15;
+  return (
+    <div>
+      <div style={{ display: "flex", alignItems: "flex-end", gap: 4, height: 74 }}>
+        {shares.map((s, i) => {
+          const isEdge = i === 0 || i === shares.length - 1;
+          return (
+            <div key={years[i]} title={`${years[i]}: ${fmtPct(s)}`} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: isEdge ? C.dist : "transparent", fontVariantNumeric: "tabular-nums" }}>
+                {fmtPct(s)}
+              </div>
+              <div style={{
+                width: "100%", borderRadius: "4px 4px 2px 2px",
+                height: `${Math.max((s / max) * 52, 3)}px`,
+                background: isEdge ? C.dist : C.distSoft,
+                border: isEdge ? "none" : `1px solid #EEC7DA`,
+                transition: "height .35s ease",
+              }} />
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, color: C.inkSoft, marginTop: 5, fontVariantNumeric: "tabular-nums" }}>
+        <span>{years[0]}</span><span>{years[years.length - 1]}</span>
+      </div>
+    </div>
+  );
+}
+
+/* Mapa institucional — Cuadro 2.1.26 */
+function MapaInstitucional() {
+  const [uniInd, setUniInd] = useState("estudiantes");
+  const [modo, setModo] = useState("abs");
+  const [verTodo, setVerTodo] = useState(false);
+
+  const { tot, dist, label } = UNI_IND[uniInd];
+  const filas = UNIS
+    .map((u) => ({ nombre: u[0], total: u[tot], dist: u[dist], pct: u[tot] > 0 ? (u[dist] / u[tot]) * 100 : 0 }))
+    .filter((u) => u.dist > 0)
+    .sort((a, b) => (modo === "abs" ? b.dist - a.dist : b.pct - a.pct));
+
+  const top = filas.slice(0, 15);
+  const sinDist = UNIS.filter((u) => u[dist] === 0).length;
+  const totalDist = filas.reduce((s, u) => s + u.dist, 0);
+  const top10pct = (filas.slice(0, 10).reduce((s, u) => s + u.dist, 0) / totalDist) * 100;
+
+  return (
+    <section style={{
+      background: C.paper, border: `1px solid ${C.line}`, borderRadius: 16,
+      padding: "20px 18px 14px", marginBottom: 14,
+    }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "space-between", alignItems: "flex-start", padding: "0 6px", marginBottom: 4 }}>
+        <div style={{ maxWidth: 460 }}>
+          <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: 17 }}>
+            Mapa institucional · Universidades nacionales 2024
+          </div>
+          <p style={{ fontSize: 13.5, color: C.inkSoft, margin: "4px 0 0", lineHeight: 1.5 }}>
+            La distancia estatal está concentrada y polarizada: {sinDist} universidades nacionales no registran{" "}
+            {label.toLowerCase()} a distancia, mientras las 10 primeras reúnen el {fmtPct(top10pct, 0)} de la modalidad.
+          </p>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" }}>
+          <Seg ariaLabel="Indicador institucional" value={uniInd} onChange={setUniInd} options={[
+            { value: "estudiantes", label: "Estudiantes" }, { value: "nuevos", label: "Nuevos insc." }, { value: "egresados", label: "Egresados" },
+          ]} />
+          <Seg ariaLabel="Modo de ranking" value={modo} onChange={setModo} options={[
+            { value: "abs", label: "Cantidad a distancia" }, { value: "pct", label: "% a distancia" },
+          ]} />
+        </div>
+      </div>
+
+      <ResponsiveContainer width="100%" height={430}>
+        <BarChart data={top} layout="vertical" margin={{ top: 6, right: 54, left: 6, bottom: 4 }}>
+          <CartesianGrid stroke={C.line} horizontal={false} />
+          <XAxis type="number" tick={{ fontSize: 11.5, fill: C.inkSoft }} tickLine={false} axisLine={false}
+            tickFormatter={(v) => (modo === "pct" ? `${v}%` : v >= 1000 ? `${Math.round(v / 1000)}k` : v)} />
+          <YAxis type="category" dataKey="nombre" width={142} interval={0}
+            tick={{ fontSize: 11.5, fill: C.ink }} tickLine={false} axisLine={{ stroke: C.line }} />
+          <Tooltip
+            formatter={(v, name, { payload }) => modo === "pct"
+              ? [`${fmtPct(payload.pct)} (${fmt(payload.dist)} de ${fmt(payload.total)})`, "A distancia"]
+              : [`${fmt(payload.dist)} (${fmtPct(payload.pct)} de su matrícula)`, "A distancia"]}
+            contentStyle={{ borderRadius: 10, border: `1px solid ${C.line}`, fontSize: 13 }} />
+          <Bar dataKey={modo === "pct" ? "pct" : "dist"} fill={C.dist} radius={[0, 4, 4, 0]} barSize={16}>
+            <LabelList
+              valueAccessor={({ payload }) => (modo === "pct" ? fmtPct(payload.pct) : fmt(payload.dist))}
+              position="right" style={{ fontSize: 11, fill: C.dist, fontWeight: 700 }} />
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+
+      <button onClick={() => setVerTodo(!verTodo)} style={{
+        border: `1px solid ${C.line}`, background: "transparent", color: C.inkSoft,
+        borderRadius: 8, padding: "7px 14px", fontSize: 12.5, fontWeight: 600,
+        cursor: "pointer", fontFamily: "inherit", margin: "4px 6px 2px",
+      }}>
+        {verTodo ? "Ocultar tabla completa" : `Ver las ${filas.length} universidades con ${label.toLowerCase()} a distancia`}
+      </button>
+
+      {verTodo && (
+        <div style={{ margin: "10px 6px 4px", fontSize: 12.5, fontVariantNumeric: "tabular-nums" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(120px,2fr) 1fr 1fr 1fr", gap: 6, fontWeight: 700, color: C.inkSoft, padding: "6px 0", borderBottom: `2px solid ${C.line}` }}>
+            <span>Universidad</span><span style={{ textAlign: "right" }}>A distancia</span>
+            <span style={{ textAlign: "right" }}>Total</span><span style={{ textAlign: "right" }}>% a distancia</span>
+          </div>
+          {filas.map((u) => (
+            <div key={u.nombre} style={{ display: "grid", gridTemplateColumns: "minmax(120px,2fr) 1fr 1fr 1fr", gap: 6, padding: "5px 0", borderBottom: `1px solid ${C.line}` }}>
+              <span>{u.nombre}</span>
+              <span style={{ textAlign: "right", color: C.dist, fontWeight: 600 }}>{fmt(u.dist)}</span>
+              <span style={{ textAlign: "right" }}>{fmt(u.total)}</span>
+              <span style={{ textAlign: "right" }}>{fmtPct(u.pct)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <p style={{ fontSize: 11.5, color: C.inkSoft, margin: "10px 6px 0", lineHeight: 1.4 }}>
+        Cuadro 2.1.26 · Pregrado y grado, instituciones de gestión estatal, año 2024. Se muestran universidades nacionales;
+        se excluyen las que no registran actividad en el período.
+      </p>
+    </section>
+  );
+}
+
+function App() {
+  const [nivel, setNivel] = useState("grado");
+  const [indicador, setIndicador] = useState("estudiantes");
+  const [sector, setSector] = useState("total");
+  const [vista, setVista] = useState("participacion");
+
+  const nivelData = DATA[nivel];
+  const indDisponibles = Object.keys(nivelData).filter((k) => k !== "years");
+  const ind = indDisponibles.includes(indicador) ? indicador : "estudiantes";
+
+  const serie = nivelData[ind][sector];
+  const years = nivelData.years;
+
+  const chartData = useMemo(() => years.map((y, i) => {
+    const d = serie.dist[i], p = serie.pres[i];
+    return {
+      year: y,
+      dist: d, pres: p,
+      share: (d / (d + p)) * 100,
+      distIdx: (d / serie.dist[0]) * 100,
+      presIdx: (p / serie.pres[0]) * 100,
+    };
+  }), [serie, years]);
+
+  const shares = chartData.map((r) => r.share);
+  const cagrDist = cagr(serie.dist);
+  const cagrPres = cagr(serie.pres);
+  const last = chartData[chartData.length - 1];
+  const first = chartData[0];
+
+  const handleNivel = (v) => {
+    setNivel(v);
+    if (v === "posgrado" && indicador === "reinscriptos") setIndicador("estudiantes");
+  };
+
+  const vistaCfg = {
+    absolutos: { yFmt: (v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : v), lines: [["dist", "A distancia", C.dist], ["pres", "Presencial", C.pres]] },
+    participacion: { yFmt: (v) => `${v}%`, lines: [["share", "% a distancia", C.dist]] },
+    base100: { yFmt: (v) => v, lines: [["distIdx", "A distancia (base 100)", C.dist], ["presIdx", "Presencial (base 100)", C.pres]] },
+  }[vista];
+
+  const tooltipFmt = (value, name) => {
+    if (vista === "absolutos") return [fmt(value), name];
+    return [fmtPct(value), name];
+  };
+
+  return (
+    <div style={{
+      minHeight: "100vh", background: C.bg, color: C.ink,
+      fontFamily: "'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif",
+      padding: "clamp(14px, 3vw, 36px)",
+    }}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+        button:focus-visible { outline: 2px solid ${C.dist}; outline-offset: 2px; }
+        @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+      `}</style>
+
+      <div style={{ maxWidth: 1040, margin: "0 auto" }}>
+
+        {/* ---------- Encabezado ---------- */}
+        <header style={{ marginBottom: 26 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: C.dist }}>
+            Panel de consulta · Educación superior
+          </div>
+          <h1 style={{
+            fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700,
+            fontSize: "clamp(26px, 4.5vw, 40px)", lineHeight: 1.12, margin: "10px 0 8px", maxWidth: 780,
+          }}>
+            Educación a distancia en el sistema universitario argentino · Serie 2014–2024
+          </h1>
+          <p style={{ maxWidth: 680, fontSize: 15, lineHeight: 1.55, color: C.inkSoft, margin: 0 }}>
+            Indicadores de matrícula, ingreso, graduación y oferta académica según modalidad de estudio,
+            nivel y sector de gestión, elaborados sobre datos oficiales de la Síntesis de Información Universitaria.
+          </p>
+        </header>
+
+        {/* ---------- Controles ---------- */}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 18, alignItems: "center" }}>
+          <Seg ariaLabel="Nivel" value={nivel} onChange={handleNivel} options={[
+            { value: "grado", label: "Pregrado y grado" }, { value: "posgrado", label: "Posgrado" },
+          ]} />
+          <Seg ariaLabel="Indicador" value={ind} onChange={setIndicador}
+            options={indDisponibles.map((k) => ({ value: k, label: IND_LABELS[k] }))} />
+          <Seg ariaLabel="Sector" value={sector} onChange={setSector} options={[
+            { value: "total", label: "Total" }, { value: "estatal", label: "Estatal" }, { value: "privado", label: "Privado" },
+          ]} />
+        </div>
+
+        {/* ---------- Franja de participación (firma) ---------- */}
+        <section style={{
+          background: C.paper, border: `1px solid ${C.line}`, borderRadius: 16,
+          padding: "18px 22px", marginBottom: 14,
+        }}>
+          <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: C.inkSoft, marginBottom: 10 }}>
+            Peso de la modalidad a distancia · {IND_LABELS[ind].toLowerCase()} · {SECTOR_LABELS[sector].toLowerCase()}
+          </div>
+          <ShareStrip years={years} shares={shares} />
+        </section>
+
+        {/* ---------- KPIs ---------- */}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 14 }}>
+          <Kpi label={`A distancia · ${years[years.length - 1]}`} value={fmt(last.dist)} accent={C.dist}
+            sub={`${IND_LABELS[ind]} · desde ${fmt(first.dist)} en ${years[0]}`} />
+          <Kpi label="Participación actual" value={fmtPct(last.share)}
+            sub={`Era ${fmtPct(first.share)} en ${years[0]}`} accent={C.dist} />
+          <Kpi label="Crecimiento anual · distancia" value={fmtPct(cagrDist)} accent={C.dist}
+            sub="Tasa promedio anual del período" />
+          <Kpi label="Crecimiento anual · presencial" value={fmtPct(cagrPres)} accent={C.pres}
+            sub={cagrDist > cagrPres ? `La distancia crece ${(cagrDist / Math.max(cagrPres, 0.1)).toFixed(1)}× más rápido` : "Supera a la distancia en este corte"} />
+        </div>
+
+        {/* ---------- Gráfico principal ---------- */}
+        <section style={{
+          background: C.paper, border: `1px solid ${C.line}`, borderRadius: 16,
+          padding: "20px 18px 8px", marginBottom: 14,
+        }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "space-between", alignItems: "center", marginBottom: 8, padding: "0 6px" }}>
+            <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: 17 }}>
+              {IND_LABELS[ind]} · {SECTOR_LABELS[sector].toLowerCase()}
+            </div>
+            <Seg ariaLabel="Vista" value={vista} onChange={setVista} options={[
+              { value: "participacion", label: "Participación %" },
+              { value: "base100", label: `Base 100 (${years[0]})` },
+              { value: "absolutos", label: "Absolutos" },
+            ]} />
+          </div>
+
+          <ResponsiveContainer width="100%" height={340}>
+            <LineChart data={chartData} margin={{ top: 12, right: 18, left: 0, bottom: 4 }}>
+              <CartesianGrid stroke={C.line} vertical={false} />
+              <XAxis dataKey="year" tick={{ fontSize: 12, fill: C.inkSoft }} tickLine={false} axisLine={{ stroke: C.line }} />
+              <YAxis tick={{ fontSize: 12, fill: C.inkSoft }} tickFormatter={vistaCfg.yFmt} tickLine={false} axisLine={false} width={52}
+                domain={vista === "participacion" ? [0, "auto"] : ["auto", "auto"]} />
+              <ReferenceArea x1={2020} x2={2021} fill={C.covid} strokeOpacity={0}
+                label={{ value: "COVID-19", position: "insideTop", fontSize: 11, fill: C.covidText, fontWeight: 600 }} />
+              <Tooltip formatter={tooltipFmt} labelStyle={{ fontWeight: 700, color: C.ink }}
+                contentStyle={{ borderRadius: 10, border: `1px solid ${C.line}`, fontSize: 13 }} />
+              <Legend wrapperStyle={{ fontSize: 13 }} />
+              {vistaCfg.lines.map(([key, name, color]) => (
+                <Line key={key} type="monotone" dataKey={key} name={name} stroke={color}
+                  strokeWidth={2.6} dot={{ r: 2.5, fill: color }} activeDot={{ r: 5 }} />
+              ))}
+            </LineChart>
+          </ResponsiveContainer>
+          <p style={{ fontSize: 11.5, color: C.inkSoft, margin: "2px 8px 10px", lineHeight: 1.4 }}>
+            La franja sombreada marca los años académicos 2020 y 2021, considerados estadísticamente singulares por el contexto de pandemia.
+          </p>
+        </section>
+
+        {/* ---------- Composición de la modalidad por sector ---------- */}
+        <section style={{
+          background: C.paper, border: `1px solid ${C.line}`, borderRadius: 16,
+          padding: "20px 18px 10px", marginBottom: 14,
+        }}>
+          <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: 17, marginBottom: 2, padding: "0 6px" }}>
+            ¿Quién sostiene la modalidad? Composición por sector de gestión
+          </div>
+          <p style={{ fontSize: 13.5, color: C.inkSoft, margin: "4px 6px 12px", maxWidth: 720, lineHeight: 1.5 }}>
+            Dentro de la educación a distancia, el sector privado invierte la lógica del sistema:
+            concentra la mayor parte de la matrícula, aunque el sector estatal gana peso en los últimos años.
+            Distribución de {IND_LABELS[ind].toLowerCase()} a distancia según sector · {nivel === "grado" ? "pregrado y grado" : "posgrado"}.
+          </p>
+          <ResponsiveContainer width="100%" height={240}>
+            <BarChart
+              data={years.map((y, i) => {
+                const e = nivelData[ind].estatal.dist[i];
+                const p = nivelData[ind].privado.dist[i];
+                const t = e + p;
+                return { year: y, estatal: (e / t) * 100, privado: (p / t) * 100 };
+              })}
+              margin={{ top: 8, right: 18, left: 0, bottom: 4 }}
+            >
+              <CartesianGrid stroke={C.line} vertical={false} />
+              <XAxis dataKey="year" tick={{ fontSize: 12, fill: C.inkSoft }} tickLine={false} axisLine={{ stroke: C.line }} />
+              <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(v) => `${v}%`}
+                tick={{ fontSize: 12, fill: C.inkSoft }} tickLine={false} axisLine={false} width={44} />
+              <Tooltip formatter={(v, name) => [fmtPct(v), name]} labelStyle={{ fontWeight: 700, color: C.ink }}
+                contentStyle={{ borderRadius: 10, border: `1px solid ${C.line}`, fontSize: 13 }} />
+              <Legend wrapperStyle={{ fontSize: 13 }} />
+              <Bar dataKey="estatal" name="Estatal" stackId="s" fill={C.pres} />
+              <Bar dataKey="privado" name="Privado" stackId="s" fill={C.dist} radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </section>
+
+        {/* ---------- Mapa institucional (Cuadro 2.1.26) ---------- */}
+        <MapaInstitucional />
+
+        {/* ---------- Oferta académica 2024 ---------- */}
+        <section style={{
+          background: C.paper, border: `1px solid ${C.line}`, borderRadius: 16,
+          padding: "20px 18px 10px", marginBottom: 14,
+        }}>
+          <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: 17, marginBottom: 2, padding: "0 6px" }}>
+            La oferta todavía no acompaña a la demanda
+          </div>
+          <p style={{ fontSize: 13.5, color: C.inkSoft, margin: "4px 6px 12px", maxWidth: 700, lineHeight: 1.5 }}>
+            En 2024 solo 1.008 de las 10.870 ofertas del sistema (9,3%) son a distancia, aunque la modalidad concentra
+            una porción creciente de la matrícula. El sector privado lidera en cantidad de propuestas a distancia.
+          </p>
+          <ResponsiveContainer width="100%" height={230}>
+            <BarChart data={OFERTAS} margin={{ top: 18, right: 18, left: 0, bottom: 4 }} barGap={4}>
+              <CartesianGrid stroke={C.line} vertical={false} />
+              <XAxis dataKey="grupo" tick={{ fontSize: 11.5, fill: C.inkSoft }} tickLine={false} axisLine={{ stroke: C.line }} interval={0} />
+              <YAxis tick={{ fontSize: 12, fill: C.inkSoft }} tickLine={false} axisLine={false} width={48} />
+              <Tooltip formatter={(v, name) => [fmt(v), name]} contentStyle={{ borderRadius: 10, border: `1px solid ${C.line}`, fontSize: 13 }} />
+              <Legend wrapperStyle={{ fontSize: 13 }} />
+              <Bar dataKey="pres" name="Ofertas presenciales" fill={C.presSoft} stroke={C.pres} radius={[4, 4, 0, 0]} />
+              <Bar dataKey="dist" name="Ofertas a distancia" fill={C.dist} radius={[4, 4, 0, 0]}>
+                <LabelList dataKey="dist" position="top" style={{ fontSize: 11, fill: C.dist, fontWeight: 700 }} />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </section>
+
+        {/* ---------- Hallazgos ---------- */}
+        <section style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", marginBottom: 18 }}>
+          {[
+            ["No fue solo la pandemia", "El crecimiento de la matrícula a distancia es sostenido desde 2014 y se consolida después de 2021: la modalidad retiene lo ganado en vez de retroceder."],
+            ["La distancia también gradúa", "Los egresados de grado a distancia crecen al 9,7% anual frente al 1,2% presencial: la modalidad no solo capta ingresantes, completa trayectorias."],
+            ["El posgrado, la frontera más dinámica", "Los nuevos inscriptos de posgrado a distancia crecen al 16,4% anual, y al 23,1% en las universidades estatales: el sector público acelera donde llegó más tarde."],
+          ].map(([t, d]) => (
+            <div key={t} style={{ background: C.paper, border: `1px solid ${C.line}`, borderLeft: `4px solid ${C.dist}`, borderRadius: 14, padding: "16px 18px" }}>
+              <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: 15, marginBottom: 6 }}>{t}</div>
+              <div style={{ fontSize: 13.5, lineHeight: 1.55, color: C.inkSoft }}>{d}</div>
+            </div>
+          ))}
+        </section>
+
+        <footer style={{ fontSize: 12, color: C.inkSoft, lineHeight: 1.6, padding: "0 4px 24px" }}>
+          <div style={{
+            borderTop: `1px solid ${C.line}`, paddingTop: 14, marginBottom: 10,
+            fontSize: 13, color: C.ink,
+          }}>
+            <strong>Desarrollado por Nahuel Lizitza</strong>, en el marco de la Tesis Doctoral:{" "}
+            <em>La educación a distancia en universidades nacionales argentinas: hacia la reconfiguración
+            de la gestión, roles y perfiles profesionales</em>.
+          </div>
+          Fuente: Síntesis de Información Universitaria, cuadros 1.1.38 a 1.1.45. Dirección Nacional de Presupuesto,
+          Control e Información Universitaria · Subsecretaría de Políticas Universitarias. Series 2014–2024 (pregrado y grado)
+          y 2016–2024 (posgrado). Elaboración propia sobre datos oficiales.
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
